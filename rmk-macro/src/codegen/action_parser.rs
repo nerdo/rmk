@@ -607,6 +607,8 @@ mod tests {
             gap_timeout_ms: Some(250),
             quick_tap_timeout_ms: None,
             press_before_resolved: None,
+            typing: None,
+            leave_grace_ms: 0,
         }
     }
 

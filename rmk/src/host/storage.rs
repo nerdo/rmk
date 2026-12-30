@@ -144,7 +144,7 @@ impl<F: AsyncNorFlash, const ROW: usize, const COL: usize, const NUM_LAYER: usiz
 
             if let Some(StorageData::Combo(config)) = read_data {
                 debug!("Read combo config: {:?}", config);
-                *item = Some(Combo::new(config));
+                *item = Some(item.take().unwrap_or_default().replaced_by(config));
             }
         }
 

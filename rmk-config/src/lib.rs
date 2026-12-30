@@ -789,6 +789,7 @@ pub(crate) struct BehaviorConfig {
     pub macros: Option<MacrosConfig>,
     pub fork: Option<ForksConfig>,
     pub morse: Option<MorsesConfig>,
+    pub typing: Option<TypingConfig>,
     pub auto_mouse_layer: Option<Vec<AutoMouseLayerConfig>>,
 }
 
@@ -847,6 +848,32 @@ pub(crate) struct MorseProfile {
     pub quick_tap_timeout: Option<DurationMillis>,
 
     pub press_before_resolved: Option<bool>,
+
+    /// Hold timeout while typing. Setting it decides the profile's tap-hold keys
+    /// from the typing state, in place of the decision modes above.
+    pub typing_hold_timeout: Option<DurationMillis>,
+
+    /// While typing, another hand's key pressed sooner than this makes the key a tap
+    pub typing_lead: Option<DurationMillis>,
+
+    /// While typing, how long the key must overlap another hand's key to be a
+    /// hold when it is released first
+    pub typing_overlap: Option<DurationMillis>,
+
+    /// The same overlap after a pause
+    pub pause_overlap: Option<DurationMillis>,
+
+    /// For a layer key: the second and later keys under one press wait this long,
+    /// and take their meaning without the layer if the layer key is released first
+    pub leave_grace: Option<DurationMillis>,
+}
+
+/// Configurations for the typing state
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TypingConfig {
+    /// Time without a key press after which the keyboard no longer counts as typing
+    pub pause: Option<DurationMillis>,
 }
 
 /// Configurations for tri layer
@@ -890,6 +917,8 @@ pub(crate) struct ComboConfig {
     pub actions: Vec<String>,
     pub output: String,
     pub layer: Option<u8>,
+    /// Do not start this combo while typing
+    pub only_after_pause: Option<bool>,
 }
 
 /// Configurations for macros

@@ -498,6 +498,9 @@ impl<'a> Keyboard<'a> {
     }
 
     pub fn is_flow_tap_enabled(keymap: &KeyMap, key_action: &KeyAction) -> bool {
+        if keymap.typing_hold(key_action).is_some() {
+            return false;
+        }
         let per_key = match key_action {
             KeyAction::TapHold(_, _, idx) => keymap.morse_profile(*idx).enable_flow_tap(),
             KeyAction::Morse(index) => keymap

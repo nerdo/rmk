@@ -31,6 +31,8 @@ use crate::keyboard::fork::ActiveFork;
 use crate::keyboard::held_buffer::{HeldBuffer, HeldKey, KeyState};
 use crate::keyboard::mouse::{MouseAction, MouseState};
 use crate::keyboard::oneshot::OneShotState;
+use crate::keyboard::typing::TypingState;
+use crate::keyboard::waiting::{HeldLayerKey, SettledKey, WAITING_MAX, WaitingKey, has_shortcut_modifier};
 use crate::keyboard_macros::MacroOperation;
 use crate::keymap::KeyMap;
 use crate::{COMBO_MAX_NUM, FORK_MAX_NUM, MACRO_SPACE_SIZE, boot};
@@ -45,6 +47,8 @@ pub(crate) mod oneshot;
 pub mod status;
 #[cfg(feature = "steno")]
 pub(crate) mod steno;
+pub(crate) mod typing;
+pub(crate) mod waiting;
 
 use crate::keymap::HOLD_BUFFER_SIZE;
 
@@ -165,6 +169,13 @@ impl Runnable for Keyboard<'_> {
                 let e = self.unprocessed_events.remove(0);
                 debug!("Unprocessed event: {:?}", e);
                 self.process_inner(e).await
+            } else if let Some(wake_at) = self.wake_at
+                && self.next_buffered_key().is_none_or(|key| wake_at <= key.timeout_time)
+            {
+                match with_deadline(wake_at, self.keyboard_event_subscriber.next_message_pure()).await {
+                    Ok(event) => self.process_inner(event).await,
+                    Err(_) => self.settle_waiting_keys(false).await,
+                }
             } else if let Some(key) = self.next_buffered_key() {
                 // Process buffered held key
                 self.process_buffered_key(key).await
@@ -232,6 +243,27 @@ pub struct Keyboard<'a> {
 
     /// Buffered held keys
     pub held_buffer: HeldBuffer,
+
+    /// Key events in the order they happened, from the first undecided key on.
+    waiting: Vec<WaitingKey, WAITING_MAX>,
+
+    /// When the first waiting key is settled if no other key event comes
+    wake_at: Option<Instant>,
+
+    /// Keys down whose role `waiting` settled
+    settled_keys: Vec<SettledKey, WAITING_MAX>,
+
+    /// Layer keys down that have a leave grace
+    held_layer_keys: Vec<HeldLayerKey, 4>,
+
+    /// The last key let go, when it was settled as a tap, and when it came up
+    last_tap: Option<(KeyboardEventPos, Instant)>,
+
+    /// Whether text is being typed
+    typing: TypingState,
+
+    /// When the key event being processed happened
+    event_time: Instant,
 
     /// Record the timestamp of last **simple key** press.
     /// It's used in tap-hold prior-idle-time check.
@@ -310,6 +342,13 @@ impl<'a> Keyboard<'a> {
         Keyboard {
             keymap,
             keyboard_event_subscriber: KeyboardEvent::subscriber(),
+            waiting: Vec::new(),
+            wake_at: None,
+            settled_keys: Vec::new(),
+            held_layer_keys: Vec::new(),
+            last_tap: None,
+            typing: TypingState::default(),
+            event_time: Instant::now(),
             last_press_time: Instant::now(),
             osl_state: OneShotState::default(),
             osl_deadline: None,
@@ -435,7 +474,7 @@ impl<'a> Keyboard<'a> {
         }
     }
 
-    async fn process_key_action(
+    async fn process_key_action_now(
         &mut self,
         key_action: &KeyAction,
         event: KeyboardEvent,
@@ -901,7 +940,11 @@ impl<'a> Keyboard<'a> {
         #[cfg(feature = "_ble")]
         LAST_KEY_TIMESTAMP.signal(Instant::now().as_secs() as u32);
 
-        if !key_action.is_morse() {
+        if let Some(rules) = self.keymap.typing_hold(&key_action)
+            && event.pressed
+        {
+            self.leave_undecided(&key_action, event, event_time, rules);
+        } else if !key_action.is_morse() {
             match key_action {
                 KeyAction::No | KeyAction::Transparent => (),
                 KeyAction::Single(action) => {
@@ -1167,6 +1210,9 @@ impl<'a> Keyboard<'a> {
                 .combo_prior_idle_time()
                 .is_some_and(|idle_time| self.last_press_time.elapsed() < idle_time);
 
+        // What an undecided key turns out to be may still make this typing.
+        let typing = event.pressed && (self.is_typing(event_time) || !self.waiting.is_empty());
+
         let max_size_of_updated_combo = if skip_combo {
             None
         } else {
@@ -1175,7 +1221,7 @@ impl<'a> Keyboard<'a> {
                     .iter_mut()
                     .filter_map(|c| c.as_mut())
                     .map(|c| {
-                        if c.update(key_action, event, current_layer) {
+                        if !c.must_wait_for_pause(typing) && c.update(key_action, event, current_layer) {
                             info!("Updated combo: {:?}", c);
                             c.size()
                         } else {
@@ -1656,6 +1702,7 @@ impl<'a> Keyboard<'a> {
             if key.is_simple_key() {
                 self.last_press_time = Instant::now();
             }
+            self.note_typed_key(key);
 
             // Update last key code
             if key != HidKeyCode::Again && self.last_key_code != key {
@@ -2118,7 +2165,11 @@ impl<'a> Keyboard<'a> {
 
     /// Unregister a modifier from hid report.
     fn unregister_modifier_key(&mut self, key: HidKeyCode) {
+        let was_shortcut = has_shortcut_modifier(self.held_modifiers);
         self.held_modifiers &= !key.to_hid_modifiers();
+        if was_shortcut && !has_shortcut_modifier(self.held_modifiers) {
+            self.typing.unsure();
+        }
 
         publish_event(ModifierEvent {
             modifier: self.held_modifiers,
@@ -2139,7 +2190,11 @@ impl<'a> Keyboard<'a> {
 
     /// Unregister a modifier combination from hid report.
     fn unregister_modifiers(&mut self, modifiers: ModifierCombination) {
+        let was_shortcut = has_shortcut_modifier(self.held_modifiers);
         self.held_modifiers &= !modifiers;
+        if was_shortcut && !has_shortcut_modifier(self.held_modifiers) {
+            self.typing.unsure();
+        }
 
         publish_event(ModifierEvent {
             modifier: self.held_modifiers,

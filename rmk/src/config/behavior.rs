@@ -22,6 +22,7 @@ pub struct BehaviorConfig {
     pub combo: CombosConfig,
     pub fork: ForksConfig,
     pub morse: MorsesConfig,
+    pub typing: TypingConfig,
     pub keyboard_macros: KeyboardMacrosConfig,
     pub mouse_key: MouseKeyConfig,
     pub auto_mouse_layer: Vec<AutoMouseLayerConfig, AUTO_MOUSE_LAYER_MAX_NUM>,
@@ -134,6 +135,47 @@ pub struct MorsesConfig {
     pub profiles: Vec<MorseProfile, MORSE_PROFILE_MAX_NUM>,
 
     pub morses: Vec<Morse, MORSE_MAX_NUM>,
+
+    /// For each entry of `profiles`, how its tap-hold keys are decided from the
+    /// typing state. A missing entry leaves them to the profile's decision mode.
+    pub typing_holds: Vec<Option<TypingHold>, MORSE_PROFILE_MAX_NUM>,
+
+    /// For each entry of `profiles`, how long keys under its layer keys wait in
+    /// case the layer key is just being released. Zero never waits.
+    pub profile_leave_graces: Vec<Duration, MORSE_PROFILE_MAX_NUM>,
+
+    /// The same for each entry of `morses`.
+    pub morse_leave_graces: Vec<Duration, MORSE_MAX_NUM>,
+}
+
+/// How a tap-hold key is decided from whether text is being typed. After a
+/// pause, the profile's own `hold_timeout` applies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TypingHold {
+    /// While typing, held this long the key is a hold
+    pub hold_timeout: Duration,
+    /// While typing, another hand's key pressed sooner than this makes the key a tap
+    pub lead: Duration,
+    /// While typing, released first after overlapping another hand's key this
+    /// long, the key is a hold
+    pub overlap: Duration,
+    /// The same overlap after a pause
+    pub pause_overlap: Duration,
+}
+
+/// Config for the typing state
+#[derive(Clone, Copy, Debug)]
+pub struct TypingConfig {
+    /// Time without a key press after which the keyboard no longer counts as typing
+    pub pause: Duration,
+}
+
+impl Default for TypingConfig {
+    fn default() -> Self {
+        Self {
+            pause: Duration::from_millis(250),
+        }
+    }
 }
 
 impl Default for MorsesConfig {
@@ -144,6 +186,9 @@ impl Default for MorsesConfig {
             default_profile: MorseProfile::new(Some(false), Some(MorseMode::Normal), Some(250u16), Some(250u16)),
             profiles: Vec::new(),
             morses: Vec::new(),
+            typing_holds: Vec::new(),
+            profile_leave_graces: Vec::new(),
+            morse_leave_graces: Vec::new(),
         }
     }
 }

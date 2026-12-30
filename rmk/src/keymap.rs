@@ -11,7 +11,7 @@ use {
 };
 
 use crate::MACRO_SPACE_SIZE;
-use crate::config::{BehaviorConfig, Hand, MouseKeyConfig, OneShotModifiersConfig, PositionalConfig};
+use crate::config::{BehaviorConfig, Hand, MouseKeyConfig, OneShotModifiersConfig, PositionalConfig, TypingHold};
 use crate::event::{KeyboardEvent, KeyboardEventPos, LayerChangeEvent, publish_event};
 use crate::input_device::rotary_encoder::Direction;
 use crate::keyboard::combo::Combo;
@@ -623,6 +623,35 @@ impl<'a> KeyMap<'a> {
             .get(idx as usize)
             .copied()
             .unwrap_or(morse.default_profile)
+    }
+
+    /// How a tap-hold key is decided from the typing state, when its profile
+    /// says so.
+    pub(crate) fn typing_hold(&self, key_action: &KeyAction) -> Option<TypingHold> {
+        match key_action {
+            KeyAction::TapHold(_, _, idx) => {
+                let inner = self.inner.borrow();
+                inner.behavior.morse.typing_holds.get(*idx as usize).copied().flatten()
+            }
+            _ => None,
+        }
+    }
+
+    /// How long keys under this layer key wait in case it is being released.
+    pub(crate) fn leave_grace(&self, key_action: &KeyAction) -> Duration {
+        let inner = self.inner.borrow();
+        let morse = &inner.behavior.morse;
+        match key_action {
+            KeyAction::TapHold(_, _, idx) => morse.profile_leave_graces.get(*idx as usize),
+            KeyAction::Morse(idx) => morse.morse_leave_graces.get(*idx as usize),
+            _ => None,
+        }
+        .copied()
+        .unwrap_or(Duration::MIN)
+    }
+
+    pub(crate) fn typing_pause(&self) -> Duration {
+        self.inner.borrow().behavior.typing.pause
     }
 
     pub(crate) fn mouse_key_config(&self) -> MouseKeyConfig {

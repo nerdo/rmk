@@ -104,6 +104,10 @@ fn expand_morse_actions(
     }
 }
 
+fn expand_millis(ms: u64) -> proc_macro2::TokenStream {
+    quote! { ::embassy_time::Duration::from_millis(#ms) }
+}
+
 fn expand_morse(morse: &Option<Morse>) -> proc_macro2::TokenStream {
     if let Some(config) = morse {
         let enable_flow_tap = config.enable_flow_tap;
@@ -136,7 +140,51 @@ fn expand_morse(morse: &Option<Morse>) -> proc_macro2::TokenStream {
                     .expect("name from same map");
                 expand_profile(profile)
             });
+            let typing_hold_tokens = sorted_profile_names(&profiles_ref).into_iter().map(|name| {
+                match config.profiles[&name].typing {
+                    Some(typing) => {
+                        let [hold_timeout, lead, overlap, pause_overlap] = [
+                            typing.hold_timeout_ms,
+                            typing.lead_ms,
+                            typing.overlap_ms,
+                            typing.pause_overlap_ms,
+                        ]
+                        .map(|ms| expand_millis(ms as u64));
+                        quote! {
+                            ::core::option::Option::Some(::rmk::config::TypingHold {
+                                hold_timeout: #hold_timeout,
+                                lead: #lead,
+                                overlap: #overlap,
+                                pause_overlap: #pause_overlap,
+                            })
+                        }
+                    }
+                    None => quote! { ::core::option::Option::None },
+                }
+            });
+            let grace_tokens = sorted_profile_names(&profiles_ref)
+                .into_iter()
+                .map(|name| expand_millis(config.profiles[&name].leave_grace_ms as u64));
+            let morse_grace_tokens = config.morses.iter().map(|morse| {
+                let profile = morse.profile.as_ref().and_then(|name| config.profiles.get(name));
+                expand_millis(profile.map_or(0, |p| p.leave_grace_ms) as u64)
+            });
             quote! {
+                profile_leave_graces: {
+                    let mut v = ::rmk::heapless::Vec::new();
+                    #( let _ = v.push(#grace_tokens); )*
+                    v
+                },
+                morse_leave_graces: {
+                    let mut v = ::rmk::heapless::Vec::new();
+                    #( let _ = v.push(#morse_grace_tokens); )*
+                    v
+                },
+                typing_holds: {
+                    let mut v = ::rmk::heapless::Vec::new();
+                    #( let _ = v.push(#typing_hold_tokens); )*
+                    v
+                },
                 profiles: {
                     let mut v = ::rmk::heapless::Vec::new();
                     #( let _ = v.push(#profile_tokens); )*
@@ -196,7 +244,11 @@ fn expand_combos(
                         Some(layer) => quote! { ::core::option::Option::Some(#layer) },
                         None => quote! { ::core::option::Option::None },
                     };
-                    quote! { ::rmk::keyboard::combo::Combo::new(::rmk::keyboard::combo::ComboConfig::new([#(#actions),*], #output, #layer)) }
+                    let only_after_pause = combo.only_after_pause;
+                    quote! {
+                        ::rmk::keyboard::combo::Combo::new(::rmk::keyboard::combo::ComboConfig::new([#(#actions),*], #output, #layer))
+                            .with_only_after_pause(#only_after_pause)
+                    }
                 });
                 quote! {
                     combos: {
@@ -578,6 +630,7 @@ pub(crate) fn expand_behavior_config(behavior: &Behavior) -> proc_macro2::TokenS
     let macros = expand_macros(&behavior.macros);
     let forks = expand_forks(&behavior.forks, &profiles);
     let morse = expand_morse(&behavior.morse);
+    let typing_pause = expand_millis(behavior.typing_pause_ms);
     let auto_mouse_layer = expand_auto_mouse_layer(&behavior.auto_mouse_layer);
 
     quote! {
@@ -589,6 +642,7 @@ pub(crate) fn expand_behavior_config(behavior: &Behavior) -> proc_macro2::TokenS
             combo: #combos,
             fork: #forks,
             morse: #morse,
+            typing: ::rmk::config::TypingConfig { pause: #typing_pause },
             keyboard_macros: #macros,
             mouse_key: ::rmk::config::MouseKeyConfig::default(),
             tap: ::rmk::config::TapConfig::default(),

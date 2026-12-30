@@ -176,10 +176,11 @@ impl<'a> KeyboardContext<'a> {
             if (idx as usize) >= combos.len() {
                 return false;
             }
-            combos[idx as usize] = if config.actions.is_empty() && config.output == KeyAction::No {
+            let combo = &mut combos[idx as usize];
+            *combo = if config.actions.is_empty() && config.output == KeyAction::No {
                 None
             } else {
-                Some(Combo::new(config.clone()))
+                Some(combo.take().unwrap_or_default().replaced_by(config.clone()))
             };
             true
         });

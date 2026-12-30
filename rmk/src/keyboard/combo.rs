@@ -23,6 +23,8 @@ pub struct Combo {
     state: u16,
     /// The flag indicates whether the combo is triggered
     is_triggered: bool,
+    /// Do not start this combo while typing
+    only_after_pause: bool,
 }
 
 impl Default for Combo {
@@ -37,7 +39,26 @@ impl Combo {
             config,
             state: 0,
             is_triggered: false,
+            only_after_pause: false,
         }
+    }
+
+    pub fn with_only_after_pause(self, only_after_pause: bool) -> Self {
+        Self {
+            only_after_pause,
+            ..self
+        }
+    }
+
+    /// The combo `config` makes in this one's place. `only_after_pause` is not
+    /// part of what a host or the flash holds, so it stays with the place.
+    pub(crate) fn replaced_by(&self, config: ComboConfig) -> Self {
+        Self::new(config).with_only_after_pause(self.only_after_pause)
+    }
+
+    /// Whether the combo may not begin now, `typing` telling if text is being typed.
+    pub(crate) fn must_wait_for_pause(&self, typing: bool) -> bool {
+        self.only_after_pause && typing && self.state == 0
     }
 
     pub fn empty() -> Self {
@@ -152,6 +173,13 @@ mod tests {
 
     fn hid(k: HidKeyCode) -> KeyAction {
         KeyAction::Single(Action::Key(KeyCode::Hid(k)))
+    }
+
+    #[test]
+    fn a_combo_changed_from_the_host_still_waits_for_a_pause() {
+        let config = ComboConfig::new([hid(HidKeyCode::A), hid(HidKeyCode::B)], hid(HidKeyCode::C), None);
+        let marked = Combo::new(config.clone()).with_only_after_pause(true);
+        assert!(marked.replaced_by(config).must_wait_for_pause(true));
     }
 
     // A combo whose output is empty (`KC_NO`) must still mark itself triggered
