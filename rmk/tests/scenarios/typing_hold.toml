@@ -1,0 +1,161 @@
+# Tap-hold keys decided from whether text is being typed: `typing_hold_timeout`
+# and its companions, `leave_grace` and the combo mark `only_after_pause`.
+#
+# Left hand: A@(1,0), MT(B, LShift)@(1,1), MT(C, LGui)@(1,2), D@(1,3).
+# Right hand: E@(1,7), F@(1,8). Thumbs: LT(1)@(3,3) with a leave grace, whose
+# layer has Kp1..Kp6 on those keys, and Space@(3,4).
+# Each case starts more than the 250 ms pause after the keyboard starts.
+
+keyboard = "boards/split.toml"
+
+[behavior.typing]
+pause = "250ms"
+
+[behavior.morse.profiles]
+hrm = { hold_timeout = "175ms", typing_hold_timeout = "250ms", typing_lead = "100ms", typing_overlap = "40ms", pause_overlap = "20ms", quick_tap_timeout = "125ms" }
+layer = { hold_on_other_press = true, leave_grace = "25ms" }
+
+[[behavior.combo.combos]]
+actions = ["Space", "E"]
+output = "Escape"
+only_after_pause = true
+
+[[keymap.layer]]
+keys = """
+No  No                  No               No              No     No  No  No  No  No  No  No  No  No
+A   MT(B, LShift, hrm)  MT(C, LGui, hrm) D               No     No  No  E   F   No  No  No  No  No
+No  No                  No               No              No     No  No  No  No  No  No  No  No  No
+No  No                  No               LT(1, X, layer) Space  No  No  No  No  No  No  No  No  No
+No  No                  No               No              No     No  No  No  No  No  No  No  No  No
+"""
+encoders = [["Right", "Left"], ["Down", "Up"]]
+
+[[keymap.layer]]
+keys = """
+No   No   No   No   No   No  No  No   No   No  No  No  No  No
+Kp1  Kp2  Kp3  Kp4  No   No  No  Kp5  Kp6  No  No  No  No  No
+No   No   No   No   No   No  No  No   No   No  No  No  No  No
+No   No   No   _    No   No  No  No   No   No  No  No  No  No
+No   No   No   No   No   No  No  No   No   No  No  No  No  No
+"""
+encoders = [["PageDown", "PageUp"], ["End", "Home"]]
+
+[[test]]
+name = "a_key_held_after_a_pause_is_a_hold_at_the_hold_timeout"
+steps = [
+  { delay = 400 },
+  { press = [1, 1] },
+  { delay = 180 },
+  { release = [1, 1] },
+]
+expect = [["LShift"], []]
+
+[[test]]
+name = "a_key_held_while_typing_is_a_tap_until_the_typing_hold_timeout"
+steps = [
+  { delay = 400 },
+  { tap = { pos = [1, 0], duration = 30 } },
+  { delay = 50 },
+  { press = [1, 1] },
+  { delay = 240 },
+  { release = [1, 1] },
+]
+expect = [["A"], [], ["B"], []]
+
+[[test]]
+name = "a_key_is_sent_only_when_it_is_known_to_be_a_tap"
+steps = [
+  { delay = 400 },
+  { press = [1, 1] },
+  { no_report = 100 },
+  { release = [1, 1] },
+]
+expect = [["B"], []]
+
+[[test]]
+name = "keys_behind_an_undecided_key_keep_their_order"
+steps = [
+  { delay = 400 },
+  { press = [1, 1] },
+  { delay = 30 },
+  { press = [1, 7] },
+  { delay = 15 },
+  { release = [1, 1] },
+  { delay = 20 },
+  { release = [1, 7] },
+]
+expect = [["B"], ["B", "E"], ["E"], []]
+
+# The second key waits behind the first, which is released before it is decided.
+[[test]]
+name = "a_key_keeps_the_modifier_it_was_pressed_under"
+steps = [
+  { delay = 400 },
+  { press = [1, 1] },
+  { delay = 180 },
+  { press = [1, 2] },
+  { delay = 60 },
+  { release = [1, 1] },
+  { delay = 20 },
+  { release = [1, 2] },
+]
+expect = [["LShift"], ["LShift", "C"], ["C"], []]
+
+[[test]]
+name = "a_second_key_pressed_just_before_the_layer_key_comes_up_leaves_the_layer"
+steps = [
+  { delay = 400 },
+  { press = [3, 3] },
+  { delay = 50 },
+  { tap = { pos = [1, 0], duration = 30 } },
+  { delay = 50 },
+  { press = [1, 3] },
+  { delay = 20 },
+  { release = [3, 3] },
+  { delay = 30 },
+  { release = [1, 3] },
+]
+expect = [["Kp1"], [], ["D"], []]
+
+# The layer key was pressed for that key, however soon it is let go.
+[[test]]
+name = "the_only_key_pressed_under_a_layer_key_stays_on_the_layer"
+steps = [
+  { delay = 400 },
+  { press = [3, 3] },
+  { delay = 50 },
+  { press = [1, 3] },
+  { delay = 10 },
+  { release = [3, 3] },
+  { delay = 30 },
+  { release = [1, 3] },
+]
+expect = [["Kp4"], []]
+
+[[test]]
+name = "a_combo_kept_out_of_typing_fires_after_a_pause"
+steps = [
+  { delay = 400 },
+  { press = [3, 4] },
+  { delay = 20 },
+  { press = [1, 7] },
+  { delay = 30 },
+  { release = [1, 7] },
+  { release = [3, 4] },
+]
+expect = [["Escape"], []]
+
+[[test]]
+name = "a_combo_kept_out_of_typing_types_its_keys_while_typing"
+steps = [
+  { delay = 400 },
+  { tap = { pos = [1, 0], duration = 30 } },
+  { delay = 50 },
+  { press = [3, 4] },
+  { delay = 20 },
+  { press = [1, 7] },
+  { delay = 30 },
+  { release = [1, 7] },
+  { release = [3, 4] },
+]
+expect = [["A"], [], ["Space"], ["Space", "E"], ["Space"], []]

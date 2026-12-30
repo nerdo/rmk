@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Decide tap-hold keys from whether text is being typed: a profile with `typing_hold_timeout` has separate hold and overlap times for typing and after a pause, and sends the key only once it is known to be a tap or a hold. `[behavior.typing] pause` sets when typing ends
+- Add the profile setting `leave_grace`: a key pressed just before a layer key comes up takes its meaning without the layer
+- Add the combo setting `only_after_pause`, which keeps a combo from starting while typing
+
 ## [0.9.0] - 2026-08-27
 
 ### Added

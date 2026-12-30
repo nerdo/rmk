@@ -81,6 +81,7 @@ Combo configuration includes the following parameters:
   - `actions`: An array of strings defining the keys that need to be pressed simultaneously to trigger the combo action.
   - `output`: A string defining the output action to be triggered when all keys in `actions` are pressed simultaneously.
   - `layer`: An optional parameter, a number, specifying which layer the combo is valid on. If not specified, the combo is valid on all layers.
+  - `only_after_pause`: Set to `true` to keep the combo from starting while you type, as `[behavior.typing]` defines it. Unlike `prior_idle_time`, it applies to one combo. A combo changed from Vial or Rynk keeps the mark of the place it is in. Defaults to `false`.
 
 Here is an example of combo configuration:
 
@@ -252,6 +253,39 @@ A profile contains the following fields:
   - For example, a shift key with `tap_actions = ["LShift", "CapsWordToggle"]` and `hold_actions = ["LShift"]` sends shift as soon as you press it, and a double tap still turns on Caps Word. The first tap of the double tap sends shift down and up.
   - A press whose tap and hold differ, such as `tap = "A"` and `hold = "B"`, waits for the pattern as before.
   - The early press does not end Caps Word. Caps Word sees the key only when the pattern resolves to it.
+
+- `leave_grace`: For a layer key. The first key you press under the layer key is always on the layer. Each later one waits this long: if the layer key comes up first, the key takes its meaning without the layer. This is for thumbs that lift a little late. Maximum 8191ms. Defaults to no wait. In the default profile it has no effect.
+
+#### Deciding from whether you are typing
+
+A tap-hold key in a profile with `typing_hold_timeout` is not sent until RMK knows whether you tapped or held it. Keys you press meanwhile wait behind it, so they arrive in order and with the modifiers and layers you pressed them under. It works on tap-hold keys (`MT`, `LT`, `TH`), not on `morses`, and needs the hands in `layout.map`.
+
+You are typing from a text key until a pause without one. The pause does not run while Shift or a layer key is down. Enter, Tab, Escape, the navigation keys, and letting go of Ctrl, Alt or GUI end typing at once.
+
+| What happens first | After a pause | While typing |
+|---|---|---|
+| The key stays down alone | Hold at `hold_timeout` | Hold at `typing_hold_timeout` |
+| A key on the same hand is pressed | Tap | Tap |
+| A key on the other hand is pressed within `typing_lead` | Not decided yet | Tap |
+| A key on the other hand is pressed and released | Hold | Hold |
+| The tap-hold key is released, after a key on the other hand was pressed | Hold if both were down for `pause_overlap`, otherwise tap | Hold if both were down for `typing_overlap`, otherwise tap |
+
+A key without a hand, or marked `*`, counts as the other hand. Shift, layer keys and other modifiers do not count as another key.
+
+- `typing_hold_timeout`: Turns this on for the profile. It replaces `enable_flow_tap`, `unilateral_tap`, `permissive_hold`, `hold_on_other_press` and `normal_mode`; setting one of them beside it is an error.
+- `typing_lead`: Defaults to 100ms.
+- `typing_overlap`: Defaults to 40ms.
+- `pause_overlap`: Defaults to 20ms.
+
+`hold_timeout` and `quick_tap_timeout` work as in any profile. The maximum for each time is 8191ms.
+
+```toml
+[behavior.typing]
+pause = "250ms" # the default
+
+[behavior.morse.profiles]
+home_row = { hold_timeout = "175ms", typing_hold_timeout = "250ms", quick_tap_timeout = "125ms" }
+```
 
 #### Default profile for Morse/TapDance/TapHold
 

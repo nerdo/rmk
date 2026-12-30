@@ -166,7 +166,10 @@ fn expand_morse(morse: &Option<Morse>) -> proc_macro2::TokenStream {
                 .into_iter()
                 .map(|name| expand_millis(config.profiles[&name].leave_grace_ms as u64));
             let morse_grace_tokens = config.morses.iter().map(|morse| {
-                let profile = morse.profile.as_ref().and_then(|name| config.profiles.get(name));
+                let profile = morse
+                    .profile
+                    .as_ref()
+                    .and_then(|name| config.profiles.get(name));
                 expand_millis(profile.map_or(0, |p| p.leave_grace_ms) as u64)
             });
             quote! {

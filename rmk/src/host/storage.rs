@@ -132,8 +132,6 @@ impl<F: AsyncNorFlash, const ROW: usize, const COL: usize, const NUM_LAYER: usiz
     }
 
     pub(crate) async fn read_combos(&mut self, combos: &mut [Option<Combo>; COMBO_MAX_NUM]) -> Result<(), ()> {
-        use crate::keyboard::combo::Combo;
-
         for (i, item) in combos.iter_mut().enumerate() {
             let key = StorageKey::combo(i as u8);
             let read_data = self

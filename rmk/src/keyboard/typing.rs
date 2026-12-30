@@ -221,12 +221,18 @@ mod tests {
 
         #[test]
         fn after_a_pause_a_lone_key_is_held_at_the_hold_timeout() {
-            assert_eq!([174, 175].map(|t| verdict_at(false, &[], t)), [Verdict::Wait(ms(175)), Verdict::Hold]);
+            assert_eq!(
+                [174, 175].map(|t| verdict_at(false, &[], t)),
+                [Verdict::Wait(ms(175)), Verdict::Hold]
+            );
         }
 
         #[test]
         fn while_typing_a_lone_key_is_held_at_the_typing_hold_timeout() {
-            assert_eq!([249, 250].map(|t| verdict_at(true, &[], t)), [Verdict::Wait(ms(250)), Verdict::Hold]);
+            assert_eq!(
+                [249, 250].map(|t| verdict_at(true, &[], t)),
+                [Verdict::Wait(ms(250)), Verdict::Hold]
+            );
         }
 
         #[test]
@@ -241,7 +247,10 @@ mod tests {
 
         #[test]
         fn a_same_hand_key_makes_it_a_tap_in_either_state() {
-            assert_eq!([false, true].map(|t| verdict(t, &[(SameHandPress, 120)])), [Verdict::Tap; 2]);
+            assert_eq!(
+                [false, true].map(|t| verdict(t, &[(SameHandPress, 120)])),
+                [Verdict::Tap; 2]
+            );
         }
 
         #[test]
@@ -260,7 +269,10 @@ mod tests {
         #[test]
         fn another_hands_key_pressed_and_let_go_inside_it_makes_it_a_hold() {
             assert_eq!(
-                [verdict(false, &[(OtherPress, 5), (OtherRelease, 30)]), verdict(true, &[(OtherPress, 100), (OtherRelease, 130)])],
+                [
+                    verdict(false, &[(OtherPress, 5), (OtherRelease, 30)]),
+                    verdict(true, &[(OtherPress, 100), (OtherRelease, 130)])
+                ],
                 [Verdict::Hold; 2]
             );
         }

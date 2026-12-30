@@ -559,23 +559,42 @@ hrm = { typing_hold_timeout = "250ms", typing_lead = "90ms", typing_overlap = "3
         );
         assert_eq!(
             config.behavior().unwrap().morse.unwrap().profiles["hrm"].typing,
-            Some(TypingHold { hold_timeout_ms: 250, lead_ms: 90, overlap_ms: 30, pause_overlap_ms: 10 })
+            Some(TypingHold {
+                hold_timeout_ms: 250,
+                lead_ms: 90,
+                overlap_ms: 30,
+                pause_overlap_ms: 10
+            })
         );
     }
 
     #[test]
     fn typing_settings_left_out_take_their_defaults() {
-        let config = load("typing-default", "[behavior.morse.profiles]\nhrm = { typing_hold_timeout = \"250ms\" }\n");
+        let config = load(
+            "typing-default",
+            "[behavior.morse.profiles]\nhrm = { typing_hold_timeout = \"250ms\" }\n",
+        );
         assert_eq!(
             config.behavior().unwrap().morse.unwrap().profiles["hrm"].typing,
-            Some(TypingHold { hold_timeout_ms: 250, lead_ms: 100, overlap_ms: 40, pause_overlap_ms: 20 })
+            Some(TypingHold {
+                hold_timeout_ms: 250,
+                lead_ms: 100,
+                overlap_ms: 40,
+                pause_overlap_ms: 20
+            })
         );
     }
 
     #[test]
     fn a_layer_key_profile_resolves_its_leave_grace() {
-        let config = load("leave-grace", "[behavior.morse.profiles]\ntd = { leave_grace = \"25ms\" }\n");
-        assert_eq!(config.behavior().unwrap().morse.unwrap().profiles["td"].leave_grace_ms, 25);
+        let config = load(
+            "leave-grace",
+            "[behavior.morse.profiles]\ntd = { leave_grace = \"25ms\" }\n",
+        );
+        assert_eq!(
+            config.behavior().unwrap().morse.unwrap().profiles["td"].leave_grace_ms,
+            25
+        );
     }
 
     #[test]
@@ -604,7 +623,10 @@ combos = [{ actions = ["A", "B"], output = "C", only_after_pause = true }]
 
     #[test]
     fn a_typing_setting_without_a_typing_hold_timeout_is_an_error() {
-        let err = error("typing-orphan", "[behavior.morse.profiles]\nhrm = { typing_lead = \"90ms\" }\n");
+        let err = error(
+            "typing-orphan",
+            "[behavior.morse.profiles]\nhrm = { typing_lead = \"90ms\" }\n",
+        );
         assert_eq!(
             err,
             "keyboard.toml: behavior.morse.profiles.hrm sets typing_lead without typing_hold_timeout, so it would do nothing"
@@ -625,7 +647,10 @@ combos = [{ actions = ["A", "B"], output = "C", only_after_pause = true }]
 
     #[test]
     fn a_typing_time_too_long_to_store_is_an_error() {
-        let err = error("typing-long", "[behavior.morse.profiles]\nhrm = { typing_hold_timeout = \"70s\" }\n");
+        let err = error(
+            "typing-long",
+            "[behavior.morse.profiles]\nhrm = { typing_hold_timeout = \"70s\" }\n",
+        );
         assert_eq!(
             err,
             "keyboard.toml: behavior.morse.profiles.hrm.typing_hold_timeout is 70000 ms; the longest is 8191 ms"
@@ -653,7 +678,9 @@ hrm = { typing_hold_timeout = "250ms" }
     #[test]
     fn a_hold_time_that_is_not_a_duration_names_the_setting_and_its_profile() {
         let toml = "[behavior.morse.profiles]\nhrm = { typing_hold_timeout = \"fast\" }\n";
-        let panic = std::panic::catch_unwind(|| load("typing-fast", toml)).err().expect("the file loaded");
+        let panic = std::panic::catch_unwind(|| load("typing-fast", toml))
+            .err()
+            .expect("the file loaded");
         let message = panic.downcast_ref::<String>().cloned().unwrap_or_default();
         assert!(
             message.contains("for key `behavior.morse.profiles.hrm.typing_hold_timeout`"),
